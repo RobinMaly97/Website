@@ -118,7 +118,7 @@ export const projectAssets: {
   {
     icon: '/images/chickenlove-icon.webp',
     iconFallback: '/images/chickenlove-icon.png',
-    mockups: mockups('chickenlove', 7),
+    mockups: mockups('chickenlove', 10),
     appStore: 'https://apps.apple.com/de/app/chickenlove/id6803501674',
     playStore: 'https://play.google.com/store/apps/details?id=de.malydevelopment.chickenlove',
     page: '/chickenlove/',

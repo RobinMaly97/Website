@@ -36,9 +36,25 @@ function countUp(el) {
   requestAnimationFrame(tick);
 }
 
-/* ---------- Scroll reveal ---------- */
-document.querySelectorAll('.bars .bar').forEach((bar, i) => bar.style.setProperty('--n', i));
+/* ---------- Week eggs + brood bars: stagger index ---------- */
+document.querySelectorAll('.week').forEach((week) => {
+  week.querySelectorAll('.day__eggs i').forEach((egg, i) => egg.style.setProperty('--n', i));
+});
+document.querySelectorAll('.segments').forEach((bar) => {
+  [...bar.children].forEach((seg, i) => seg.style.setProperty('--n', i));
+});
 
+function fillSegments(bar) {
+  const fill = Number(bar.dataset.fill || 0);
+  [...bar.children].forEach((seg, i) => {
+    seg.classList.toggle('is-on', i < fill);
+    seg.classList.toggle('is-today', i === fill - 1);
+  });
+}
+// without JS-driven reveal (reduced motion) the bars are filled right away
+if (reduced) document.querySelectorAll('.segments').forEach(fillSegments);
+
+/* ---------- Scroll reveal ---------- */
 const revealObserver = new IntersectionObserver(
   (entries) => {
     entries.forEach((entry) => {
@@ -46,9 +62,7 @@ const revealObserver = new IntersectionObserver(
       const el = entry.target;
       el.classList.add('is-visible');
       el.querySelectorAll('[data-count]').forEach(countUp);
-      el.querySelectorAll('[data-progress]').forEach((bar) => {
-        bar.style.width = `${parseFloat(bar.dataset.progress) * 100}%`;
-      });
+      el.querySelectorAll('.segments').forEach(fillSegments);
       revealObserver.unobserve(el);
     });
   },
@@ -61,7 +75,10 @@ const steps = [...document.querySelectorAll('.step')];
 const screens = [...document.querySelectorAll('.stage__phone img')];
 const tabs = [...document.querySelectorAll('.tabbar button')];
 const glow = document.querySelector('.stage__glow');
-const glowColors = ['#f2c08f', '#f0c9a0', '#e9b48a', '#c9cfa6', '#bfc79a', '#d4dcb4', '#f2c08f'];
+// one soft glow per screen, from the app palette (peach, mint, sky)
+const glowColors = ['#ffd9bd', '#ffe1d0', '#ffd9bd', '#e2eecc', '#d5e4bc', '#ccdbb2', '#ffe1d0', '#e1eecc', '#ffd9bd', '#ccdbb2'];
+// which app tab a step belongs to: Heute, Tiere, Gesundheit, Wirtschaft, Mehr
+const tabOfStep = steps.map((s) => Number(s.dataset.tab || 0));
 
 function activate(index) {
   steps.forEach((s, i) => s.classList.toggle('is-active', i === index));
@@ -69,8 +86,8 @@ function activate(index) {
     img.classList.toggle('is-active', i === index);
     img.classList.toggle('is-past', i < index);
   });
-  tabs.forEach((t, i) => t.classList.toggle('is-active', i === index));
-  if (glow) glow.style.setProperty('--glow', glowColors[index]);
+  tabs.forEach((t, i) => t.classList.toggle('is-active', i === tabOfStep[index]));
+  if (glow) glow.style.setProperty('--glow', glowColors[index] || glowColors[0]);
 }
 
 const stepObserver = new IntersectionObserver(
@@ -88,7 +105,8 @@ activate(0);
 tabs.forEach((tab) =>
   tab.addEventListener('click', () => {
     const target = steps[Number(tab.dataset.go)];
-    const y = target.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.06;
+    if (!target) return;
+    const y = target.getBoundingClientRect().top + window.scrollY + target.offsetHeight / 2 - window.innerHeight / 2;
     window.scrollTo({ top: y, behavior: reduced ? 'auto' : 'smooth' });
   }),
 );
@@ -121,22 +139,25 @@ if (!reduced && parallax.length) {
 /* ---------- Interactive egg counter ---------- */
 const countEl = document.getElementById('egg-count');
 const row = document.getElementById('egg-row');
+const statusEl = document.getElementById('egg-status');
+const unitEl = document.getElementById('egg-unit');
 const MAX_EGGS = 12;
-let eggs = 3;
+let eggs = row ? row.children.length : 0;
 
 function renderEggs() {
   countEl.textContent = eggs;
+  if (unitEl) unitEl.textContent = eggs === 1 ? 'Ei' : 'Eier';
   countEl.classList.remove('bump');
   void countEl.offsetWidth; // restart the bump animation
   countEl.classList.add('bump');
   while (row.children.length > eggs) row.lastElementChild.remove();
   while (row.children.length < eggs) {
-    row.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24"><use href="#i-egg" /></svg>');
+    row.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 30"><use href="#i-egg" /></svg>');
   }
+  if (statusEl) statusEl.textContent = eggs === 1 ? 'Heute 1 Ei gesammelt' : `Heute ${eggs} Eier gesammelt`;
 }
 
 if (countEl && row) {
-  renderEggs();
   document.getElementById('egg-plus').addEventListener('click', () => {
     if (eggs < MAX_EGGS) eggs += 1;
     renderEggs();

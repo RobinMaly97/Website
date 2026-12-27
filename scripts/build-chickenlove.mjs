@@ -1,73 +1,75 @@
 /**
- * Builds the web assets for the ChickenLove landing page (/chickenlove).
- * Sources: ../Mockups/ChickenLove (transparent iPhone mockups) and
- * ../ChickenLove_Post (reference slides — eggs + nest are cut out with a soft edge).
+ * Builds the web assets for the ChickenLove landing page (/chickenlove), version 2.1 design.
+ * Sources (all outside the repo, so run this locally and commit the output):
+ *  - Robin's 2.0 iPhone 17 Pro mockups (Facebook post, 27.12.2026), 4096 x 3072, phone in the middle
+ *  - the double mockup from the Christmas spot (Heute + Tiere, tilted) for the hero
+ *  - the new app icon (since 22.12.2026) and the website preview image (from titelbild.py --og)
  *
- * Output: public/images/chickenlove/*.webp
+ * Output: public/images/chickenlove/*.webp / *.png / og.jpg
+ * Existing files with the same name are overwritten, nothing else is deleted.
  *
  * Run with: npm run build:chickenlove
  */
 import sharp from 'sharp';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const MOCKUPS = '../Mockups/ChickenLove/Iphone_17_Pro_Mockups';
-const SLIDES = '../ChickenLove_Post/ChickenLove_Referenzdesign_Alle_Slides';
+const MOCKUPS = '../ChickenLove_Post/Facebook/Gruppe_Huehnerhaltung_Anfaenger_Zuechter/Mockups';
+const DOUBLE = '../WerbeSpot/Spot3_2.0_Weihnachten/Mockups/07_Doppel_Endkarte.png';
+const ICON = '../iOS Apps/ChickenLove/ChickenLove/Assets.xcassets/AppIcon.appiconset/V2 A Creme 1024.png';
+const PREVIEW = '../ChickenLove_Post/Facebook/Seite_Neues_Design_2.0/ChickenLove_Website_Vorschaubild_1640x856.png';
 const OUT = 'public/images/chickenlove';
 
-rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
 
-/** [output name, source file, width] */
-const phones = [
-  ['screen-heute', 'Frontal/iPhone 17 Pro-8.png', 640],
-  ['screen-huehner', 'Frontal/iPhone 17 Pro-9.png', 640],
-  ['screen-gesundheit', 'Frontal/iPhone 17 Pro-10.png', 640],
-  ['screen-wirtschaft', 'Frontal/iPhone 17 Pro-11.png', 640],
-  ['screen-brut', 'Frontal/iPhone 17 Pro-12.png', 640],
-  ['screen-schieren', 'Frontal/iPhone 17 Pro-13.png', 640],
-  ['screen-mehr', 'Frontal/iPhone 17 Pro-14.png', 640],
-  ['hero-heute', 'Links_Gekippt/iPhone 17 Pro-15.png', 760],
-  ['hero-huehner', 'Links_Gekippt/iPhone 17 Pro-16.png', 760],
-  ['tilt-brut', 'Rechts_Gekippt/iPhone 17 Pro-2.png', 640],
+// The phone sits at the same spot in every mockup (opaque area 1520,516 to 2576,2691, i.e. 1056 x 2175).
+const PHONE = { left: 1520, top: 516, width: 1056, height: 2175 };
+
+/** [output name, mockup file] in the order of the story on the page */
+const screens = [
+  ['screen-heute', 'iPhone 17 Pro.png'],
+  ['screen-tiere', 'iPhone 17 Pro-1.png'],
+  ['screen-profil', 'iPhone 17 Pro-7.png'],
+  ['screen-gesundheit', 'iPhone 17 Pro-2.png'],
+  ['screen-ticker', 'iPhone 17 Pro-8.png'],
+  ['screen-wirtschaft', 'iPhone 17 Pro-3.png'],
+  ['screen-hof', 'iPhone 17 Pro-4.png'],
+  ['screen-brut', 'iPhone 17 Pro-5.png'],
+  ['screen-zucht', 'iPhone 17 Pro-6.png'],
+  ['screen-guide', 'iPhone 17 Pro-9.png'],
 ];
 
-for (const [name, file, width] of phones) {
-  await sharp(join(MOCKUPS, file)).resize({ width }).webp({ quality: 84 }).toFile(`${OUT}/${name}.webp`);
+for (const [name, file] of screens) {
+  await sharp(join(MOCKUPS, file)).extract(PHONE).resize({ width: 640 }).webp({ quality: 84 }).toFile(`${OUT}/${name}.webp`);
   console.log(`✓ ${name}`);
 }
 
-/** Cuts a region out of a slide and fades its edges with an elliptical alpha mask. */
-async function cutout(name, slide, region, width) {
-  const { left, top, w, h } = region;
-  const mask = Buffer.from(
-    `<svg width="${w}" height="${h}"><defs><radialGradient id="g" cx="50%" cy="52%" r="50%">` +
-      `<stop offset="70%" stop-color="#fff" stop-opacity="1"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/>` +
-      `</radialGradient></defs><rect width="${w}" height="${h}" fill="url(#g)"/></svg>`,
-  );
-  await sharp(join(SLIDES, slide))
-    .extract({ left, top, width: w, height: h })
-    .ensureAlpha()
-    .composite([{ input: mask, blend: 'dest-in' }])
-    .resize({ width })
-    .webp({ quality: 84 })
-    .toFile(`${OUT}/${name}.webp`);
+// Hero: the two tilted phones of the double mockup, cut apart so they can move separately.
+// Together they span 1100,450 to 3054,2598 (1954 x 2148); the CSS places them with the same proportions.
+const heroParts = [
+  ['hero-heute', { left: 1100, top: 450, width: 852, height: 1934 }],
+  ['hero-tiere', { left: 2202, top: 652, width: 852, height: 1946 }],
+];
+for (const [name, region] of heroParts) {
+  await sharp(DOUBLE).extract(region).resize({ width: 600 }).webp({ quality: 86 }).toFile(`${OUT}/${name}.webp`);
   console.log(`✓ ${name}`);
 }
 
-await cutout('eggs', '02_Heute.png', { left: 0, top: 860, w: 500, h: 440 }, 500);
-await cutout('nest', '06_Brut_und_Schlupf.png', { left: 0, top: 890, w: 520, h: 320 }, 520);
-
-// App icon in a larger size than the portfolio card uses + favicons
-const ICON = '../Daten iOS Apps/ChickenLove/App Icon/ChickenLove Logo.png';
-await sharp(ICON).resize({ width: 256 }).webp({ quality: 88 }).toFile(`${OUT}/icon.webp`);
+// App icon (two white chickens in an orange heart) + favicons
+await sharp(ICON).resize({ width: 256 }).webp({ quality: 90 }).toFile(`${OUT}/icon.webp`);
+await sharp(ICON).resize({ width: 512 }).png().toFile(`${OUT}/icon-512.png`);
 await sharp(ICON).resize({ width: 180 }).png().toFile(`${OUT}/icon-180.png`);
 await sharp(ICON).resize({ width: 32 }).png().toFile(`${OUT}/icon-32.png`);
 console.log('✓ icon');
 
-// Social preview (Open Graph) from the Facebook cover
-await sharp('../ChickenLove_Post/ChickenLove_Facebook_Titelbild_1640x856.png')
-  .resize({ width: 1200, height: 630, fit: 'cover' })
-  .jpeg({ quality: 84 })
-  .toFile(`${OUT}/og.jpg`);
+// Robin's portrait for the "Herzensprojekt" section (square, face in the upper part of the photo)
+await sharp('public/images/profile.jpg')
+  .extract({ left: 0, top: 60, width: 880, height: 880 })
+  .resize({ width: 320 })
+  .webp({ quality: 84 })
+  .toFile(`${OUT}/robin.webp`);
+console.log('✓ robin');
+
+// Social preview (Open Graph), same design as the new Facebook cover
+await sharp(PREVIEW).resize({ width: 1200, height: 630, fit: 'cover' }).jpeg({ quality: 86 }).toFile(`${OUT}/og.jpg`);
 console.log('✓ og');
